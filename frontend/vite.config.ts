@@ -1,5 +1,7 @@
 import babel from '@rolldown/plugin-babel';
 import react from '@vitejs/plugin-react';
+import fs from 'node:fs';
+import path from 'node:path';
 import { defineConfig, loadEnv, PluginOption } from 'vite';
 
 // https://vite.dev/config/
@@ -7,6 +9,10 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
 
   const buildUUID = crypto.randomUUID();
+  /**
+   * YYMMDDTHHMMSS
+   */
+  const buildDT = new Date().toISOString().replace(/[-:]/g, '').replace(/\..+/, '').slice(2, 15);
 
   return {
     define: {
@@ -29,17 +35,39 @@ export default defineConfig(({ mode }) => {
           ],
         ],
       }),
+      {
+        name: 'serve-public-in-preview',
+        configurePreviewServer(server) {
+          server.middlewares.use((req, res, next) => {
+            const urlPath = (req.url || '/').split('?')[0];
+            const filePath = path.join(server.config.publicDir, urlPath);
+
+            // prevent directory traversal outside publicDir
+            if (!filePath.startsWith(server.config.publicDir)) {
+              return next();
+            }
+
+            if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
+              fs.createReadStream(filePath).pipe(res);
+              return;
+            }
+
+            next();
+          });
+        },
+      },
     ],
     appType: 'spa',
     base: './',
     server: { watch: { ignored: ['**/node_modules/**', '**/public/data/**'] } },
     build: {
+      copyPublicDir: false, // the public dir is too large to duplicate on the filesystem
       rolldownOptions: {
         output: {
           // place all of the file for distribution in a unique folder for each build
           entryFileNames: `[name].js`,
-          chunkFileNames: `${buildUUID}/assets/[name]-[hash].js`,
-          assetFileNames: `${buildUUID}/assets/[name]-[hash].[ext]`,
+          chunkFileNames: `${buildDT}-${buildUUID}/assets/[name]-[hash].js`,
+          assetFileNames: `${buildDT}-${buildUUID}/assets/[name]-[hash].[ext]`,
         },
       },
     },
