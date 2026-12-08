@@ -1,10 +1,25 @@
 import { cp, mkdir, readdir, rm, stat, unlink } from 'fs/promises';
 import { join as joinPath, resolve as resolvePath } from 'path';
 
-const pipelineDataDir = resolvePath(import.meta.dirname, '../data-pipeline/data');
-const publicDataDir = resolvePath(import.meta.dirname, './public/data');
+// optionally limit the copy to a single subfolder of the data (e.g., `npm run data -- future_routes`)
+const subfolder = process.argv[2]?.replace(/^[/\\]+|[/\\]+$/g, '') || '';
 
-console.log('Copying data-pipeline/data to frontend/public/data...');
+const pipelineDataDir = resolvePath(import.meta.dirname, '../data-pipeline/data');
+const pipelinePublicDataDir = resolvePath(pipelineDataDir, '__public', subfolder);
+const publicDataDir = resolvePath(import.meta.dirname, './public/data', subfolder);
+
+console.log(
+  `Copying data-pipeline/data/__public/${subfolder} to frontend/public/data/${subfolder}...`
+);
+
+const sourceExists = await stat(pipelinePublicDataDir)
+  .then((s) => s.isDirectory())
+  .catch(() => false);
+if (!sourceExists) {
+  console.error(`Source folder does not exist: ${pipelinePublicDataDir}`);
+  process.exit(1);
+}
+await mkdir(publicDataDir, { recursive: true });
 
 // delete current contents of public/data (except .gitkeep)
 const filesToDelete = (await readdir(publicDataDir)).filter((file) => file !== '.gitkeep');
@@ -28,7 +43,7 @@ process.stdout.write('\n'); // new line after completion
 
 // list files to copy so we can show progress
 process.stdout.write('Identifying files to copy...\r');
-const filesToCopy = await getFilesToCopy(joinPath(pipelineDataDir, '__public'), publicDataDir);
+const filesToCopy = await getFilesToCopy(pipelinePublicDataDir, publicDataDir);
 process.stdout.write(`Found ${filesToCopy.length} files to copy.`);
 process.stdout.write('\n');
 
