@@ -1,7 +1,7 @@
 import Color from '@arcgis/core/Color';
-import { SimpleRenderer } from '@arcgis/core/renderers.js';
+import SimpleRenderer from '@arcgis/core/renderers/SimpleRenderer.js';
 import SizeVariable from '@arcgis/core/renderers/visualVariables/SizeVariable';
-import { CIMSymbol } from '@arcgis/core/symbols';
+import CIMSymbol from '@arcgis/core/symbols/CIMSymbol.js';
 
 export function createBusStopRenderer(backgroundColor: Color = new Color([51, 51, 51, 255])) {
   return new SimpleRenderer({
@@ -191,7 +191,7 @@ export function createBusStopRenderer(backgroundColor: Color = new Color([51, 51
                         width: 0,
                         color: [0, 0, 0, 255],
                       },
-                      { type: 'CIMSolidFill', enable: true, color: backgroundColor.toJSON() },
+                      { type: 'CIMSolidFill', enable: true, color: toCimColor(backgroundColor) },
                     ],
                   },
                 },
@@ -216,4 +216,10 @@ export function createBusStopRenderer(backgroundColor: Color = new Color([51, 51
       }),
     ],
   });
+}
+
+/** Converts a Color to a CIM color, which requires an explicit alpha channel (0-255). */
+function toCimColor(color: Color): [number, number, number, number] {
+  const [r, g, b, a = 255] = color.toJSON();
+  return [r, g, b, a];
 }

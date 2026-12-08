@@ -1,3 +1,4 @@
+import type { ResourceHandle } from '@arcgis/core/core/Handles.js';
 import Handles from '@arcgis/core/core/Handles.js';
 import { useRef } from 'react';
 
@@ -24,7 +25,7 @@ export function useHighlightHandles() {
    * If a groupId is provided, the handle(s) will be added to that group.
    * Otherwise, they will be added to the default group.
    */
-  function add(toAdd: __esri.Handle | __esri.Handle[], groupId?: string) {
+  function add(toAdd: ResourceHandle | ResourceHandle[], groupId?: string) {
     handles.current.add(toAdd, groupId);
   }
 

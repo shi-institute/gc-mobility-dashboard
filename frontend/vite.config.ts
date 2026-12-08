@@ -1,3 +1,4 @@
+import babel from '@rolldown/plugin-babel';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv, PluginOption } from 'vite';
 
@@ -14,28 +15,26 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [
       removeCalciteFontFamilyCss(),
-      react({
-        jsxImportSource: '@emotion/react',
-        babel: {
-          plugins: [
-            [
-              '@emotion/babel-plugin',
-              {
-                sourceMap: true,
-                autoLabel: 'always',
-                labelFormat: '-[dirname]-[local]',
-                cssPropOptimization: true,
-              },
-            ],
+      react({ jsxImportSource: '@emotion/react' }),
+      babel({
+        plugins: [
+          [
+            '@emotion/babel-plugin',
+            {
+              sourceMap: true,
+              autoLabel: 'always',
+              labelFormat: '-[dirname]-[local]',
+              cssPropOptimization: true,
+            },
           ],
-        },
+        ],
       }),
     ],
     appType: 'spa',
     base: './',
     server: { watch: { ignored: ['**/node_modules/**', '**/public/data/**'] } },
     build: {
-      rollupOptions: {
+      rolldownOptions: {
         output: {
           // place all of the file for distribution in a unique folder for each build
           entryFileNames: `[name].js`,

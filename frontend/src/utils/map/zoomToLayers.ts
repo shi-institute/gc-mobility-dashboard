@@ -1,3 +1,8 @@
+import type Extent from '@arcgis/core/geometry/Extent.js';
+import type FeatureLayerView from '@arcgis/core/views/layers/FeatureLayerView.js';
+import type MapView from '@arcgis/core/views/MapView.js';
+import type Query from '@arcgis/core/rest/support/Query.js';
+import type { GeometryUnion } from '@arcgis/core/unionTypes.js';
 import * as unionOperator from '@arcgis/core/geometry/operators/unionOperator.js';
 import { notEmpty } from '../notEmpty';
 import { requireKey } from '../requireKey';
@@ -19,9 +24,9 @@ import { requireKey } from '../requireKey';
  * ```
  */
 export async function zoomToLayers(
-  view: __esri.MapView | null,
-  layersToFocus: string[] | { id: string; query?: __esri.Query }[]
-): Promise<__esri.GeometryUnion | null | undefined> {
+  view: MapView | null,
+  layersToFocus: string[] | { id: string; query?: Query }[]
+): Promise<GeometryUnion | null | undefined> {
   if (!view) {
     return;
   }
@@ -42,7 +47,7 @@ export async function zoomToLayers(
 
   const promises =
     foundLayers
-      .map((layer): Promise<{ count: number; extent: __esri.Extent | null }> | null => {
+      .map((layer): Promise<{ count: number; extent: Extent | null } | null> => {
         return layer.when(() => {
           if (!('queryExtent' in layer) || typeof layer.queryExtent != 'function') {
             return null;
@@ -52,20 +57,23 @@ export async function zoomToLayers(
             ? undefined
             : layersToFocus.find((l) => l.id === layer.id)?.query;
 
-          return (layer as unknown as __esri.FeatureLayerView).queryExtent(query) as Promise<{
+          return (layer as unknown as FeatureLayerView).queryExtent(query) as Promise<{
             count: number;
-            extent: __esri.Extent | null;
+            extent: Extent | null;
           }>;
         });
       })
       .filter(notEmpty) || [];
 
-  const layerExtents = (await Promise.all(promises)).filter(requireKey('extent'));
+  const layerExtents = (await Promise.all(promises)).filter(notEmpty).filter(requireKey('extent'));
   if (layerExtents.length === 0) {
     return;
   }
 
   const extentUnion = unionOperator.executeMany(layerExtents.map(({ extent }) => extent));
+  if (!extentUnion) {
+    return extentUnion;
+  }
 
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   view.goTo(extentUnion, { animate: true, duration: prefersReducedMotion ? 0 : 1000 });

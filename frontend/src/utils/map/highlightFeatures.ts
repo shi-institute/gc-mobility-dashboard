@@ -1,3 +1,11 @@
+import type Collection from '@arcgis/core/core/Collection.js';
+import type Graphic from '@arcgis/core/Graphic.js';
+import type FeatureFilter from '@arcgis/core/layers/support/FeatureFilter.js';
+import type FeatureLayerView from '@arcgis/core/views/layers/FeatureLayerView.js';
+import type GeoJSONLayerView from '@arcgis/core/views/layers/GeoJSONLayerView.js';
+import type LayerView from '@arcgis/core/views/layers/LayerView.js';
+import type MapView from '@arcgis/core/views/MapView.js';
+import type { ResourceHandle } from '@arcgis/core/core/Handles.js';
 import Query from '@arcgis/core/rest/support/Query.js';
 import { isEsriGraphic } from '..';
 import { notEmpty } from '../notEmpty';
@@ -5,8 +13,12 @@ import { requireKey } from '../requireKey';
 import { toSqlList } from '../toSqlList';
 import { getLayerById } from './getLayerById';
 
-type EsriHighlightTarget = Parameters<__esri.GeoJSONLayerView['highlight']>[0];
-type EsriHighlightOptions = Parameters<__esri.GeoJSONLayerView['highlight']>[1];
+// v5 also accepts a Collection<Graphic> or FeatureFilter, which this module does not support
+type EsriHighlightTarget = Exclude<
+  Parameters<GeoJSONLayerView['highlight']>[0],
+  Collection<Graphic> | FeatureFilter
+>;
+type EsriHighlightOptions = Parameters<GeoJSONLayerView['highlight']>[1];
 
 /**
  * Highlights the features for the specified layers.
@@ -23,7 +35,7 @@ type EsriHighlightOptions = Parameters<__esri.GeoJSONLayerView['highlight']>[1];
  *          successfully highlighted layer.
  */
 export async function highlightFeatures(
-  mapView: __esri.MapView,
+  mapView: MapView,
   specs: {
     layerId: Parameters<typeof getLayerById>[1];
     target?: EsriHighlightTarget | { field: string; values: EsriHighlightTarget };
@@ -76,7 +88,7 @@ export async function highlightFeatures(
         );
         return null;
       }
-      const queryFeatures: __esri.FeatureLayerView['queryFeatures'] =
+      const queryFeatures: FeatureLayerView['queryFeatures'] =
         layerView.queryFeatures.bind(layerView);
 
       const { features } = await queryFeatures(query, { signal: abortableOptions?.signal });
@@ -114,7 +126,7 @@ export async function highlightFeatures(
  * If the target cannot be converted, this function will return `undefined`.
  */
 function constructComparableQuery(
-  layerView: __esri.LayerView,
+  layerView: LayerView,
   target?: EsriHighlightTarget | { field: string; values: EsriHighlightTarget }
 ) {
   // Prefer manually specified field. If the field is not specified,
@@ -183,7 +195,7 @@ function constructComparableQuery(
  * If no features are specified, no highlighting is applied.
  */
 function highlightLayerFeatures(
-  layerView: __esri.LayerView,
+  layerView: LayerView,
   target: EsriHighlightTarget,
   options?: EsriHighlightOptions
 ) {
@@ -199,14 +211,14 @@ function highlightLayerFeatures(
   }
 
   // return the highlight handle
-  return layerView.highlight(target, options) as __esri.Handle;
+  return layerView.highlight(target, options) as ResourceHandle;
 }
 
 /**
  * Highlights all features in a layer.
  */
 async function highlightLayer(
-  layerView: __esri.LayerView,
+  layerView: LayerView,
   options?: EsriHighlightOptions & { signal?: AbortSignal }
 ) {
   // ensure that the layer view supports highlighting
@@ -214,21 +226,20 @@ async function highlightLayer(
     console.warn(`LayerView of type ${layerView.layer.type} does not support highlighting.`);
     return null;
   }
-  const highlight: __esri.FeatureLayerView['highlight'] = layerView.highlight.bind(layerView);
+  const highlight: FeatureLayerView['highlight'] = layerView.highlight.bind(layerView);
 
   // ensure that the layer view supports querying features
   if (!('queryFeatures' in layerView) || typeof layerView.queryFeatures !== 'function') {
     console.warn(`LayerView of type ${layerView.layer.type} does not support querying features.`);
     return null;
   }
-  const queryFeatures: __esri.FeatureLayerView['queryFeatures'] =
-    layerView.queryFeatures.bind(layerView);
+  const queryFeatures: FeatureLayerView['queryFeatures'] = layerView.queryFeatures.bind(layerView);
 
   // get the ids of all features in the layer, then highlight them, and then return the highlight handles
   return await queryFeatures(undefined, { signal: options?.signal }).then(({ features }) => {
     if (features.length === 0) {
       return null;
     }
-    return highlight(features, options) as __esri.Handle;
+    return highlight(features, options) as ResourceHandle;
   });
 }
