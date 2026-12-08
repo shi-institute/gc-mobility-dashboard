@@ -1,5 +1,5 @@
-import { SimpleRenderer } from '@arcgis/core/renderers.js';
-import { CIMSymbol } from '@arcgis/core/symbols.js';
+import SimpleRenderer from '@arcgis/core/renderers/SimpleRenderer.js';
+import CIMSymbol from '@arcgis/core/symbols/CIMSymbol.js';
 
 export function createInterestAreaRenderer() {
   return new SimpleRenderer({

@@ -1,3 +1,4 @@
+import type MapView from '@arcgis/core/views/MapView.js';
 import '@arcgis/map-components/dist/components/arcgis-map';
 import styled from '@emotion/styled';
 import { useContext, useState } from 'react';
@@ -29,7 +30,7 @@ export function EssentialServicesAccess() {
   const { data, loading } = useAppData();
   const [visibleSections, , , editMode] = useSectionsVisibility();
 
-  const [mapView, setMapView] = useState<__esri.MapView | null>(null);
+  const [mapView, setMapView] = useState<MapView | null>(null);
   const {
     networkSegments,
     areaPolygons,

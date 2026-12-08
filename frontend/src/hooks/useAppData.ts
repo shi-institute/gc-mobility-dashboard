@@ -1,4 +1,7 @@
-import type { Style as MapboxStyle, VectorSource as MapboxVectorSource } from 'mapbox-gl';
+import type {
+  StyleSpecification as MapboxStyle,
+  VectorSourceSpecification as MapboxVectorSource,
+} from 'mapbox-gl';
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { generateHash, getRootAttributes, inflateResponse, notEmpty } from '../utils';

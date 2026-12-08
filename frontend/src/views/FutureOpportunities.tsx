@@ -1,3 +1,4 @@
+import type MapView from '@arcgis/core/views/MapView.js';
 import '@arcgis/map-components/dist/components/arcgis-map';
 import { useContext, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
@@ -37,7 +38,7 @@ export function FutureOpportunities() {
     isComparing ? undefined : 1
   );
 
-  const [mapView, setMapView] = useState<__esri.MapView | null>(null);
+  const [mapView, setMapView] = useState<MapView | null>(null);
   const {
     areaPolygons,
     routes,

@@ -1,3 +1,8 @@
+import type EsriMap from '@arcgis/core/Map.js';
+import type FeatureLayer from '@arcgis/core/layers/FeatureLayer.js';
+import type MapView from '@arcgis/core/views/MapView.js';
+import type { ResourceHandle } from '@arcgis/core/core/Handles.js';
+import type { SymbolUnion } from '@arcgis/core/unionTypes.js';
 import esriConfig from '@arcgis/core/config.js';
 import * as reactiveUtils from '@arcgis/core/core/reactiveUtils.js';
 import GeoJSONLayer from '@arcgis/core/layers/GeoJSONLayer.js';
@@ -8,7 +13,6 @@ import '@arcgis/map-components/components/arcgis-expand';
 import '@arcgis/map-components/components/arcgis-layer-list';
 import '@arcgis/map-components/components/arcgis-legend';
 import '@arcgis/map-components/components/arcgis-map';
-import '@arcgis/map-components/components/arcgis-placement';
 import '@arcgis/map-components/components/arcgis-popup';
 import '@arcgis/map-components/components/arcgis-scale-range-slider';
 import styled from '@emotion/styled';
@@ -25,7 +29,7 @@ import type { GeoJSONLayerInit } from './types';
 
 interface MapProps {
   layers: (GeoJSONLayerInit | WebTileLayer | VectorTileLayer)[];
-  onMapReady?: (map: __esri.Map, view: __esri.MapView) => void;
+  onMapReady?: (map: EsriMap, view: MapView) => void;
   neverShowExpandedLayersListOnLoad?: boolean;
   /**
    * Only the service area layers of this type are shown on load and whenever this value changes
@@ -48,8 +52,8 @@ export function Map(props: MapProps) {
   const previousLayerVisibility = useRef(new globalThis.Map<string, boolean>());
 
   // track when the map is ready or is replaced
-  const [map, setMap] = useState<__esri.Map | null>(null);
-  const [view, setView] = useState<__esri.MapView | null>(null);
+  const [map, setMap] = useState<EsriMap | null>(null);
+  const [view, setView] = useState<MapView | null>(null);
   useEffect(() => {
     if (!mapElem.current) {
       return;
@@ -146,13 +150,7 @@ export function Map(props: MapProps) {
     const setLayerInfo = () => {
       const layerInfo = map.allLayers
         .filter(
-          (
-            layer
-          ): layer is
-            | __esri.GeoJSONLayer
-            | __esri.WebTileLayer
-            | __esri.VectorTileLayer
-            | __esri.FeatureLayer =>
+          (layer): layer is GeoJSONLayer | WebTileLayer | VectorTileLayer | FeatureLayer =>
             layer.type === 'geojson' ||
             layer.type === 'web-tile' ||
             layer.type === 'vector-tile' ||
@@ -171,7 +169,7 @@ export function Map(props: MapProps) {
     setLayerInfo(); // ensure it runs at least once
 
     // watch for changes to the layers and update the layer info
-    const watchHandles: IHandle[] = [];
+    const watchHandles: ResourceHandle[] = [];
     addedLayers.map((layer) => {
       const handle = reactiveUtils.watch(
         // each array element indicates a property to watch
@@ -235,7 +233,7 @@ export function Map(props: MapProps) {
     setMapScale(view.scale);
 
     // watch for changes to the map scale
-    const watchHandles: IHandle[] = [];
+    const watchHandles: ResourceHandle[] = [];
     reactiveUtils.watch(
       () => [view.scale],
       (result) => {
@@ -256,14 +254,10 @@ export function Map(props: MapProps) {
     useState<
       ReadonlyArray<
         Readonly<{
-          title: string | nullish;
+          title: string | null | undefined;
           id: string;
           visible: boolean;
-          layer:
-            | __esri.GeoJSONLayer
-            | __esri.WebTileLayer
-            | __esri.VectorTileLayer
-            | __esri.FeatureLayer;
+          layer: GeoJSONLayer | WebTileLayer | VectorTileLayer | FeatureLayer;
           minScale?: number;
         }>
       >
@@ -297,7 +291,7 @@ export function Map(props: MapProps) {
         continue;
       }
 
-      const symbol = layer.layer.renderer.symbol as __esri.SymbolUnion;
+      const symbol = layer.layer.renderer.symbol as SymbolUnion;
       const isLine = symbol.type === 'simple-line';
       const layerSymbolHTML = symbolUtils.renderPreviewHTML(symbol, { size: isLine ? 2 : 16 });
 
@@ -527,51 +521,45 @@ export function Map(props: MapProps) {
           dockOptions={{ buttonEnabled: false, breakpoint: { width: 200, height: 600 } }}
           className="custom-popup"
         ></arcgis-popup>
-        <arcgis-placement slot="top-left">
+        <div slot="top-left">
           <SegmentedControlContainer>
             {serviceAreaLayers.walk.length ? (
-              <arcgis-placement slot="top-left">
-                <IconButton
-                  title="Show walk service area"
-                  onClick={() => toggleServiceAreaLayer('walk')}
-                  active={serviceAreaLayers.walk.every((layer) => layer.visible)}
-                >
-                  <WalkshedIcon />
-                </IconButton>
-              </arcgis-placement>
+              <IconButton
+                title="Show walk service area"
+                onClick={() => toggleServiceAreaLayer('walk')}
+                active={serviceAreaLayers.walk.every((layer) => layer.visible)}
+              >
+                <WalkshedIcon />
+              </IconButton>
             ) : null}
             {serviceAreaLayers.bike.length ? (
-              <arcgis-placement slot="top-left">
-                <IconButton
-                  title="Show bike service area"
-                  onClick={() => toggleServiceAreaLayer('bike')}
-                  active={serviceAreaLayers.bike.every((layer) => layer.visible)}
-                >
-                  <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                    <path
-                      d="M12.75 3a.75.75 0 0 0 0 1.5h1.427l.955 3.5H8.5V5.75A.75.75 0 0 0 7.75 5h-3a.75.75 0 0 0 0 1.5H7v2.188L6.698 10.5a4.25 4.25 0 1 0 4.298 4.065l4.656-4.657.274 1.003a4.25 4.25 0 1 0 1.447-.394l-1.9-6.964A.75.75 0 0 0 14.75 3h-2Zm3.58 9.394.696 2.553a.75.75 0 1 0 1.448-.394L17.777 12a2.75 2.75 0 1 1-1.447.394Zm-5.765.48a4.263 4.263 0 0 0-2.387-2.128L8.385 9.5h5.554l-3.374 3.374Zm-2.64-.611c.71.336 1.254.968 1.471 1.737h-1.76l.289-1.737Zm-1.48-.246-.435 2.61a.75.75 0 0 0 .74.873h2.646a2.751 2.751 0 1 1-2.95-3.483Z"
-                      fill="currentColor"
-                    />
-                  </svg>
-                </IconButton>
-              </arcgis-placement>
+              <IconButton
+                title="Show bike service area"
+                onClick={() => toggleServiceAreaLayer('bike')}
+                active={serviceAreaLayers.bike.every((layer) => layer.visible)}
+              >
+                <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                  <path
+                    d="M12.75 3a.75.75 0 0 0 0 1.5h1.427l.955 3.5H8.5V5.75A.75.75 0 0 0 7.75 5h-3a.75.75 0 0 0 0 1.5H7v2.188L6.698 10.5a4.25 4.25 0 1 0 4.298 4.065l4.656-4.657.274 1.003a4.25 4.25 0 1 0 1.447-.394l-1.9-6.964A.75.75 0 0 0 14.75 3h-2Zm3.58 9.394.696 2.553a.75.75 0 1 0 1.448-.394L17.777 12a2.75 2.75 0 1 1-1.447.394Zm-5.765.48a4.263 4.263 0 0 0-2.387-2.128L8.385 9.5h5.554l-3.374 3.374Zm-2.64-.611c.71.336 1.254.968 1.471 1.737h-1.76l.289-1.737Zm-1.48-.246-.435 2.61a.75.75 0 0 0 .74.873h2.646a2.751 2.751 0 1 1-2.95-3.483Z"
+                    fill="currentColor"
+                  />
+                </svg>
+              </IconButton>
             ) : null}
             {serviceAreaLayers.paratransit.length ? (
-              <arcgis-placement slot="top-left">
-                <IconButton
-                  title="Show paratransit service area"
-                  onClick={() => toggleServiceAreaLayer('paratransit')}
-                  active={serviceAreaLayers.paratransit.every((layer) => layer.visible)}
-                >
-                  <ParatransitIcon />
-                </IconButton>
-              </arcgis-placement>
+              <IconButton
+                title="Show paratransit service area"
+                onClick={() => toggleServiceAreaLayer('paratransit')}
+                active={serviceAreaLayers.paratransit.every((layer) => layer.visible)}
+              >
+                <ParatransitIcon />
+              </IconButton>
             ) : null}
           </SegmentedControlContainer>
-        </arcgis-placement>
+        </div>
 
         {quickToggleLayers.stops.length ? (
-          <arcgis-placement slot="top-left">
+          <div slot="top-left">
             <IconButton
               title="Toggle bus stop visibility"
               onClick={() => quickToggleLayer('stops')}
@@ -590,10 +578,10 @@ export function Map(props: MapProps) {
                 />
               </svg>
             </IconButton>
-          </arcgis-placement>
+          </div>
         ) : null}
 
-        <arcgis-placement slot="bottom-left">
+        <div slot="bottom-left">
           <div>
             {showLayerList ? (
               <LayerListContainer mapHeight={mapHeight}>
@@ -730,7 +718,7 @@ export function Map(props: MapProps) {
               </Button>
             )}
           </div>
-        </arcgis-placement>
+        </div>
       </arcgis-map>
     </div>
   );

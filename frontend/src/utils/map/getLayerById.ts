@@ -1,12 +1,14 @@
+import type Layer from '@arcgis/core/layers/Layer.js';
+import type MapView from '@arcgis/core/views/MapView.js';
 /**
  * Finds a layer and its layer view by layer id from an ArcGIS `MapView`.
- * @param mapView  `__esri.MapView`
+ * @param mapView  `MapView`
  * @param layerId A layer ID (from `layer.id`) or a search function that accepts an array of layers and returns a layer.
  * @returns A tuple containing the layer and its layer view, or a tuple of `null` if not found.
  */
 export function getLayerById(
-  mapView: __esri.MapView,
-  layerId: string | ((layers: __esri.Layer[]) => __esri.Layer | undefined)
+  mapView: MapView,
+  layerId: string | ((layers: Layer[]) => Layer | undefined)
 ) {
   if (!mapView || !mapView.map) {
     return [null, null] as const;

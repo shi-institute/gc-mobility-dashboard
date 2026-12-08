@@ -1,10 +1,14 @@
+import type EsriMap from '@arcgis/core/Map.js';
+import type MapView from '@arcgis/core/views/MapView.js';
 import Color from '@arcgis/core/Color';
 import VectorTileLayer from '@arcgis/core/layers/VectorTileLayer.js';
 import { CustomContent } from '@arcgis/core/popup/content';
 import PopupTemplate from '@arcgis/core/PopupTemplate.js';
-import { SimpleRenderer } from '@arcgis/core/renderers';
+import SimpleRenderer from '@arcgis/core/renderers/SimpleRenderer.js';
 import SizeVariable from '@arcgis/core/renderers/visualVariables/SizeVariable';
-import { SimpleFillSymbol, SimpleLineSymbol, SimpleMarkerSymbol } from '@arcgis/core/symbols';
+import SimpleFillSymbol from '@arcgis/core/symbols/SimpleFillSymbol.js';
+import SimpleLineSymbol from '@arcgis/core/symbols/SimpleLineSymbol.js';
+import SimpleMarkerSymbol from '@arcgis/core/symbols/SimpleMarkerSymbol.js';
 import styled from '@emotion/styled';
 import { useEffect, useMemo } from 'react';
 import { useAppData } from '.';
@@ -22,7 +26,7 @@ interface MapDataOptions {
   zoomTo: 'areas';
 }
 
-export function useMapData(data: AppData, view?: __esri.MapView | null, options?: MapDataOptions) {
+export function useMapData(data: AppData, view?: MapView | null, options?: MapDataOptions) {
   const networkSegments = useMemo(() => {
     const validSegmentsStylesByAreaAndSeason = (data || [])
       .filter(notEmpty)
@@ -82,10 +86,7 @@ export function useMapData(data: AppData, view?: __esri.MapView | null, options?
     });
   }, [data]);
 
-  const onMapReadyFunctions: ((map: __esri.Map, view: __esri.MapView) => void)[] = useMemo(
-    () => [],
-    []
-  );
+  const onMapReadyFunctions: ((map: EsriMap, view: MapView) => void)[] = useMemo(() => [], []);
 
   const areaPolygons = useMemo(() => {
     const groupedByArea = Object.groupBy(data || [], (resolved) => resolved.__area);
@@ -819,7 +820,7 @@ interface FutureMapDataOptions {
 export function useFutureMapData(
   data: AppFutureRoutesData,
   allowedRouteIds?: string[],
-  view?: __esri.MapView | null,
+  view?: MapView | null,
   options?: FutureMapDataOptions
 ) {
   // memoize so that the layers are only re-created when the data or allowed routes change

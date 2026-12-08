@@ -1,3 +1,6 @@
+import type EsriMap from '@arcgis/core/Map.js';
+import type GeoJSONLayer from '@arcgis/core/layers/GeoJSONLayer.js';
+import type MapView from '@arcgis/core/views/MapView.js';
 import '@arcgis/map-components/dist/components/arcgis-map';
 import styled from '@emotion/styled';
 import React, {
@@ -37,7 +40,7 @@ import { mapUtils, notEmpty, strictParseString, tryParseInt } from '../utils';
 export function RoadsVsTransit() {
   const { data, loading, scenarios: scenariosData } = useAppData();
 
-  const [mapView, setMapView] = useState<__esri.MapView | null>(null);
+  const [mapView, setMapView] = useState<MapView | null>(null);
   const {
     areaPolygons,
     routes,
@@ -106,7 +109,7 @@ export function RoadsVsTransit() {
   ]);
 
   const handleMapReady = useCallback(
-    (_: __esri.Map, view: __esri.MapView) => {
+    (_: EsriMap, view: MapView) => {
       setMapView(view);
     },
     [setMapView]
@@ -202,7 +205,7 @@ export function RoadsVsTransit() {
   );
 }
 
-function List(props: { title: string; mapView: __esri.MapView | null }) {
+function List(props: { title: string; mapView: MapView | null }) {
   const { scenarios: scenariosData } = useAppData();
   const scenarios = scenariosData.data?.scenarios?.scenarios || [];
   const scenariosByMiles = Object.entries(Object.groupBy(scenarios, (s) => s.pavementMiles)).sort(
@@ -217,7 +220,7 @@ function List(props: { title: string; mapView: __esri.MapView | null }) {
   useEffect(() => {
     props.mapView?.when(async () => {
       const geoJsonLayers = Array.from(props.mapView?.map?.allLayers || []).filter(
-        (layer): layer is __esri.GeoJSONLayer => layer.type === 'geojson'
+        (layer): layer is GeoJSONLayer => layer.type === 'geojson'
       );
       const futureRouteLayers = geoJsonLayers.filter((layer) =>
         layer.id.startsWith('future_route__')
@@ -507,7 +510,7 @@ const ListContainerHeader = styled(PageHeader)`
  * or the specified features to view.
  */
 async function showFeaturesOnMap(
-  mapView: __esri.MapView | null,
+  mapView: MapView | null,
   features: Scenarios[number]['features'],
   handles: ReturnType<typeof useHighlightHandles>,
   lineIdToLayerIdMap: Map<string, string>,
@@ -615,7 +618,7 @@ async function showFeaturesOnMap(
 
           // also temporarily modify the min scale for the bus stops layers so that the bus stops are visible
           const oldMinScales = busStopsLayers
-            .filter((layer): layer is __esri.GeoJSONLayer => layer.type === 'geojson')
+            .filter((layer): layer is GeoJSONLayer => layer.type === 'geojson')
             .map((layer) => {
               const oldMinScale = layer.minScale;
               layer.minScale = 0;
@@ -625,7 +628,7 @@ async function showFeaturesOnMap(
             });
           registerCleanupFunction(() => {
             oldMinScales.forEach(({ id, oldMinScale }) => {
-              const layer = mapView?.map?.findLayerById(id) as __esri.GeoJSONLayer | undefined;
+              const layer = mapView?.map?.findLayerById(id) as GeoJSONLayer | undefined;
               if (layer) {
                 layer.minScale = oldMinScale;
               }
@@ -655,7 +658,7 @@ async function showFeaturesOnMap(
   });
 }
 
-function Comparison(props: { title: string; mapView: __esri.MapView | null }) {
+function Comparison(props: { title: string; mapView: MapView | null }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const { scenarios: scenariosData } = useAppData();
   const scenarios = scenariosData.data?.scenarios?.scenarios || [];
@@ -932,7 +935,7 @@ interface TrackButtonExpandedContentProps {
   optionLabel: string;
   scenarios: Scenarios;
   transitioning: boolean;
-  mapView: __esri.MapView | null;
+  mapView: MapView | null;
   searchParams: ReturnType<typeof useSearchParams>[0];
   setSearchParams: ReturnType<typeof useSearchParams>[1];
 }
@@ -968,7 +971,7 @@ function TrackButtonExpandedContent(props: TrackButtonExpandedContentProps) {
   useEffect(() => {
     props.mapView?.when(async () => {
       const geoJsonLayers = Array.from(props.mapView?.map?.allLayers || []).filter(
-        (layer): layer is __esri.GeoJSONLayer => layer.type === 'geojson'
+        (layer): layer is GeoJSONLayer => layer.type === 'geojson'
       );
       const futureRouteLayers = geoJsonLayers.filter((layer) =>
         layer.id.startsWith('future_route__')
