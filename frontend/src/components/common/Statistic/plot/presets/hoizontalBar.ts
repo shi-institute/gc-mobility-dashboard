@@ -6,6 +6,12 @@ interface HorizontalBarParams {
 
   domainX?: [number, number];
   domainY: string[];
+  /**
+   * The full list of possible y values used to assign colors. Use this when `domainY`
+   * is filtered so that each value keeps the same color regardless of which values
+   * are shown. Defaults to `domainY`.
+   */
+  colorDomain?: string[];
 
   axis: { label: string; tickFormat: (n: number) => string };
 
@@ -42,6 +48,10 @@ export function horizontalBar(params: HorizontalBarParams) {
 
   const domainX = params.domainX || [0, dataMaxX];
 
+  // assign colors based on the position in the color domain so that colors are stable
+  const colorDomain = params.colorDomain ?? params.domainY;
+  const getColor = (value: string) => d3.schemeObservable10[colorDomain.indexOf(value)];
+
   const rectData = params.data
     // filter to only allow values in domainY
     .filter((d) => params.domainY.includes(d[params.y] as string))
@@ -62,10 +72,8 @@ export function horizontalBar(params: HorizontalBarParams) {
         y2: i * (barHeight + barGap) + barHeight,
         fill: (() => {
           let fillString = d[params.fill || params.y] as string;
-          const domainIndex = params.domainY.indexOf(fillString);
-
-          if (domainIndex >= 0) {
-            return d3.schemeObservable10[domainIndex];
+          if (colorDomain.includes(fillString)) {
+            return getColor(fillString);
           }
 
           return fillString;
@@ -83,7 +91,7 @@ export function horizontalBar(params: HorizontalBarParams) {
   const numericalDomainY = [addTickToStartY ? -tickSize : 0, maxY + (addTickToEndY ? tickSize : 0)];
 
   return {
-    color: { domain: params.domainY },
+    color: { domain: params.domainY, range: params.domainY.map(getColor) },
     y: {
       // hide the axis - the legend will suffice
       axis: null,

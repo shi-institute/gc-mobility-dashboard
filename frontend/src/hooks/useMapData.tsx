@@ -822,9 +822,11 @@ export function useFutureMapData(
   view?: __esri.MapView | null,
   options?: FutureMapDataOptions
 ) {
-  const filteredData = allowedRouteIds
-    ? data.filter((d) => allowedRouteIds.includes(d.__routeId))
-    : data;
+  // memoize so that the layers are only re-created when the data or allowed routes change
+  const allowedRouteIdsKey = allowedRouteIds?.join(',');
+  const filteredData = useMemo(() => {
+    return allowedRouteIds ? data.filter((d) => allowedRouteIds.includes(d.__routeId)) : data;
+  }, [data, allowedRouteIdsKey]);
 
   const futureRoutes = useMemo(() => {
     return filteredData

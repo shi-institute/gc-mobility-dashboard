@@ -5,7 +5,7 @@ import { notEmpty, shouldRenderStatistic } from '../../utils';
 import { Button, Section, SectionEntry, Statistic } from '../common';
 import { StatisticContainer } from '../common/Statistic/StatisticContainer';
 import { TAB_3_FRAGMENT } from '../navigation';
-import { useComparisonModeState } from '../options';
+import { useComparisonModeState, useServiceAreaState } from '../options';
 
 export function Coverage() {
   const { scenarios } = useAppData();
@@ -13,6 +13,7 @@ export function Coverage() {
   const { search } = useLocation();
 
   const [isComparing] = useComparisonModeState();
+  const [serviceArea] = useServiceAreaState();
   const [searchParams] = useSearchParams();
   const selectedRouteIds = (searchParams.get('futures')?.split(',').filter(notEmpty) || []).slice(
     0,
@@ -62,7 +63,7 @@ export function Coverage() {
       />
       <Statistic.Number
         wrap
-        label="Route stops"
+        label="Potential route stops"
         if={shouldRender('st')}
         data={futures.map(({ stats, __routeId }) => {
           return { label: __routeId, value: stats?.stops_count ?? NaN };
@@ -74,7 +75,10 @@ export function Coverage() {
         label="Service coverage"
         if={shouldRender('cov')}
         data={futures.map(({ stats, __routeId }) => {
-          const meters_area = stats?.walk_service_area_area_square_meters || 0;
+          const meters_area =
+            (serviceArea === 'bike'
+              ? stats?.bike_service_area_area_square_meters
+              : stats?.walk_service_area_area_square_meters) || 0;
           const miles_area = meters_area / 1609.344 / 1609.344; // convert square meters to square miles
 
           return { label: __routeId, value: miles_area.toFixed(2) };

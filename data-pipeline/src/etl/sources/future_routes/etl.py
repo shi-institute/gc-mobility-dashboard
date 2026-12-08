@@ -10,6 +10,7 @@ import dask.dataframe
 import geopandas
 import pandas
 import pyogrio
+import shapely
 import tqdm
 
 from etl.geodesic import geodesic_area_series, geodesic_length_series
@@ -297,7 +298,7 @@ class FutureRoutesETL:
         trips_chunks_folder_path = self.replica_output_folder / 'full_area' / \
             f'{day}_trip' / '_chunks' / f'{season_str}_{day}_trip'
         trips_chunks_ddf = cast(dask.dataframe.DataFrame,
-                                dask.dataframe.read_parquet(trips_chunks_folder_path, columns=['tour_type', 'mode', 'duration_minutes', 'destination_building_use_l1', 'destination_building_use_l2', 'end_lng', 'end_lat']))
+                                dask.dataframe.read_parquet(trips_chunks_folder_path, columns=['tour_type', 'mode', 'duration_minutes', 'destination_building_use_l1', 'destination_building_use_l2', 'start_lng', 'start_lat', 'end_lng', 'end_lat']))
         logger.debug(f'Computing DataFrame...')
         trips_df = trips_chunks_ddf.compute()
 
@@ -323,6 +324,31 @@ class FutureRoutesETL:
             logger.warning(
                 f'Missing walk or bike service area files in {scenario_input_folder.name}. Skipping building use analysis.')
             return statistics
+
+        # count travel methods and median commute time for trips that start or end
+        # within the scenario route's walk and bike service areas
+        logger.debug('    Counting trip travel methods and median commute time in service areas...')
+        start_points = geopandas.points_from_xy(trips_df['start_lng'], trips_df['start_lat'])
+        end_points = geopandas.points_from_xy(trips_df['end_lng'], trips_df['end_lat'])
+
+        def touches_service_area(service_area_gdf: geopandas.GeoDataFrame) -> pandas.DataFrame:
+            service_area = service_area_gdf.to_crs('EPSG:4326').geometry.union_all()
+            shapely.prepare(service_area)
+            mask = shapely.intersects(service_area, start_points) | shapely.intersects(
+                service_area, end_points)
+            return trips_df[mask]
+
+        walk_trips_df = touches_service_area(walk_gdf)
+        bike_trips_df = touches_service_area(bike_gdf)
+        statistics['methods__in_service_area'] = {
+            'via_walk': count_trip_travel_methods(walk_trips_df),
+            'via_bike': count_trip_travel_methods(bike_trips_df),
+        }
+        statistics['median_duration__in_service_area'] = {
+            'via_walk': count_median_commute_time(walk_trips_df),
+            'via_bike': count_median_commute_time(bike_trips_df),
+        }
+        del start_points, end_points, walk_trips_df, bike_trips_df
 
         # get destination building uses for all trips
         logger.debug('    Counting destination building uses...')

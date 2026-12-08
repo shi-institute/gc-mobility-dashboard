@@ -27,11 +27,25 @@ interface MapProps {
   layers: (GeoJSONLayerInit | WebTileLayer | VectorTileLayer)[];
   onMapReady?: (map: __esri.Map, view: __esri.MapView) => void;
   neverShowExpandedLayersListOnLoad?: boolean;
+  /**
+   * Only the service area layers of this type are shown on load and whenever this value changes
+   * (the same behavior as the service area quick toggle buttons). This is skipped
+   * once the user has changed the visibility of any map layer.
+   */
+  autoServiceArea?: 'walk' | 'bike' | 'paratransit';
 }
 
 export function Map(props: MapProps) {
   const mapElem = useRef<HTMLArcgisMapElement>(null);
   const { height: mapHeight, width: mapWidth } = useRect(mapElem);
+
+  // track whether the user has changed layer visibility so that automatic changes do not override them
+  const userCustomizedLayers = useRef(false);
+  // the visibility changes that were made automatically and should not count as user customizations
+  const pendingAutoVisibility = useRef(new globalThis.Map<string, boolean>());
+
+  // the visibility of the most recently removed layers, keyed by layer id
+  const previousLayerVisibility = useRef(new globalThis.Map<string, boolean>());
 
   // track when the map is ready or is replaced
   const [map, setMap] = useState<__esri.Map | null>(null);
@@ -57,6 +71,31 @@ export function Map(props: MapProps) {
     }
 
     // process each layer initializer
+    // when layers are re-created (e.g., the selected routes change), keep the visibility
+    // the layers had before so that the user's layer choices are not lost
+    const getPreservedVisibility = (layerId: string | undefined) => {
+      if (!layerId) {
+        return undefined;
+      }
+
+      // prefer the visibility of the layer with the same id
+      const sameLayerVisibility = previousLayerVisibility.current.get(layerId);
+      if (sameLayerVisibility !== undefined) {
+        return sameLayerVisibility;
+      }
+
+      // otherwise, use the visibility of layers of the same kind (e.g., another route's walk service area)
+      const groupKey = getLayerGroupKey(layerId);
+      const groupVisibility = Array.from(previousLayerVisibility.current.entries())
+        .filter(([id]) => getLayerGroupKey(id) === groupKey)
+        .map(([, visible]) => visible);
+      if (groupVisibility.length > 0) {
+        return groupVisibility.some((visible) => visible);
+      }
+
+      return undefined;
+    };
+
     const objectUrls: string[] = [];
     const layersToAdd = props.layers
       .filter(notEmpty)
@@ -66,7 +105,11 @@ export function Map(props: MapProps) {
         }
 
         if (layerInit.data instanceof URL) {
-          return new GeoJSONLayer({ ...layerInit, url: layerInit.data.toString() });
+          return new GeoJSONLayer({
+            ...layerInit,
+            visible: getPreservedVisibility(layerInit.id) ?? layerInit.visible,
+            url: layerInit.data.toString(),
+          });
         }
 
         // if the data is a GeoJSON object, we need to create a blob URL
@@ -74,7 +117,11 @@ export function Map(props: MapProps) {
         const objectUrl = URL.createObjectURL(blob);
         objectUrls.push(objectUrl);
 
-        return new GeoJSONLayer({ ...layerInit, url: objectUrl });
+        return new GeoJSONLayer({
+          ...layerInit,
+          visible: getPreservedVisibility(layerInit.id) ?? layerInit.visible,
+          url: objectUrl,
+        });
       })
       .filter(notEmpty);
 
@@ -140,11 +187,32 @@ export function Map(props: MapProps) {
         }
       );
       watchHandles.push(handle);
+
+      // mark the layers as customized when visibility changes for reasons other than an automatic change
+      const visibilityHandle = reactiveUtils.watch(
+        () => layer.visible,
+        (visible) => {
+          const expectedVisibility = pendingAutoVisibility.current.get(layer.id);
+          pendingAutoVisibility.current.delete(layer.id);
+          if (expectedVisibility === visible) {
+            return;
+          }
+          userCustomizedLayers.current = true;
+        }
+      );
+      watchHandles.push(visibilityHandle);
     });
 
     // cleanup
     return () => {
       // remove all layers that were previosly when the component unmounts or rerenders
+      // remember the visibility of the layers so it can be preserved when they are re-created
+      previousLayerVisibility.current = new globalThis.Map(
+        layersToAdd
+          .filter((layer) => !!layer.id)
+          .map((layer) => [layer.id, layer.visible ?? false] as const)
+      );
+
       map.layers.removeMany(addedLayers);
 
       // remove all watch handles
@@ -272,6 +340,26 @@ export function Map(props: MapProps) {
       });
     }
   }
+
+  // automatically show the requested service area on load and when it changes
+  // unless the user has customized the layers
+  const layerIdsKey = layers?.map((layer) => layer.id).join(',') ?? '';
+  useEffect(() => {
+    if (!props.autoServiceArea || userCustomizedLayers.current) {
+      return;
+    }
+
+    // show only the layers for the requested service area type
+    Object.entries(serviceAreaLayers).forEach(([type, typeLayers]) => {
+      const visible = type === props.autoServiceArea;
+      typeLayers.forEach(({ layer }) => {
+        if (layer.visible !== visible) {
+          pendingAutoVisibility.current.set(layer.id, visible);
+          layer.visible = visible;
+        }
+      });
+    });
+  }, [props.autoServiceArea, layerIdsKey]);
 
   const quickToggleLayers = {
     stops: layers?.filter((layer) => layer.id.startsWith('stops__')) || [],
@@ -766,3 +854,12 @@ const LayerListContainer = styled.aside<{ mapHeight: number | null }>`
     }
   }
 `;
+
+/**
+ * Gets the part of a layer id that identifies the kind of layer, without the
+ * route, season, or other suffix (e.g., `walk-service-area__future__Route A` -> `walk-service-area__future`).
+ */
+function getLayerGroupKey(layerId: string) {
+  const index = layerId.lastIndexOf('__');
+  return index > 0 ? layerId.slice(0, index) : layerId;
+}

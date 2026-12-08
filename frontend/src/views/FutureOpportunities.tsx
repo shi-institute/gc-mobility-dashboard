@@ -1,5 +1,5 @@
 import '@arcgis/map-components/dist/components/arcgis-map';
-import { useContext, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import {
   Button,
@@ -18,7 +18,9 @@ import { AppNavigation } from '../components/navigation';
 import {
   ComparisonModeSwitch,
   SelectedFutureRoutes,
+  SelectServiceArea,
   useComparisonModeState,
+  useServiceAreaState,
 } from '../components/options';
 import { useAppData, useLocalStorage, useMapData, useSectionsVisibility } from '../hooks';
 import { useFutureMapData } from '../hooks/useMapData';
@@ -54,6 +56,41 @@ export function FutureOpportunities() {
     zoomTo: 'paratransit',
   });
 
+  // memoize the layers so that the map only re-creates them when they actually change
+  // (re-creating the layers resets their visibility)
+  const mapLayers = useMemo(
+    () =>
+      [
+        walkServiceAreas,
+        ...futureWalkServiceAreas,
+        cyclingServiceAreas,
+        ...futureCyclingServiceAreas,
+        paratransitServiceAreas,
+        ...futureParatransitServiceAreas,
+        ...futureRoutes,
+        routes,
+        ...futureStops,
+        stops,
+        ...areaPolygons,
+      ].filter(notEmpty),
+    [
+      walkServiceAreas,
+      futureWalkServiceAreas,
+      cyclingServiceAreas,
+      futureCyclingServiceAreas,
+      paratransitServiceAreas,
+      futureParatransitServiceAreas,
+      futureRoutes,
+      routes,
+      futureStops,
+      stops,
+      areaPolygons,
+    ]
+  );
+
+  // show the service area that the statistics are based on when it changes
+  const [serviceArea] = useServiceAreaState();
+
   const render = renderSection.bind(null, visibleSections, editMode);
 
   return (
@@ -67,19 +104,8 @@ export function FutureOpportunities() {
         <ErrorBoundary fallback={<div>Map failed to load</div>} title="Map">
           <div style={{ height: '100%' }}>
             <Map
-              layers={[
-                walkServiceAreas,
-                ...futureWalkServiceAreas,
-                cyclingServiceAreas,
-                ...futureCyclingServiceAreas,
-                paratransitServiceAreas,
-                ...futureParatransitServiceAreas,
-                ...futureRoutes,
-                routes,
-                ...futureStops,
-                stops,
-                ...areaPolygons,
-              ].filter(notEmpty)}
+              layers={mapLayers}
+              autoServiceArea={serviceArea}
               onMapReady={(_, view) => {
                 setMapView(view);
               }}
@@ -182,6 +208,9 @@ function Sidebar() {
 
       <h2>Compare</h2>
       <ComparisonModeSwitch />
+
+      <h2>Statistics</h2>
+      <SelectServiceArea label="Base statistics on" />
     </SidebarContent>
   );
 }

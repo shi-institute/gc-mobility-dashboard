@@ -363,6 +363,16 @@ interface FutureRouteStatistics {
     undirected: number;
     other_home_based: number;
   };
+  /** Mode statistics for trips that start or end within the route's walk or bike service area */
+  methods__in_service_area?: {
+    via_walk: FutureRouteStatistics['methods'];
+    via_bike: FutureRouteStatistics['methods'];
+  };
+  /** Median durations for trips that start or end within the route's walk or bike service area */
+  median_duration__in_service_area?: {
+    via_walk: FutureRouteStatistics['median_duration'];
+    via_bike: FutureRouteStatistics['median_duration'];
+  };
   possible_conversions: { via_walk?: number; via_bike?: number };
   destination_building_use?: ReplicaDestinationUseTypeStatisticsVia;
   destination_building_use__by_tour_type?: {
