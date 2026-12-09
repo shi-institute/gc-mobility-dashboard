@@ -32,29 +32,73 @@ Be sure to carefully read the instructions and explainations in the data pipelin
 
 ## Releasing assets to S3
 
-1. Sign in to the [AWS Console](https://console.aws.amazon.com/console/home).
+Releases are uploaded with the [AWS CLI](https://aws.amazon.com/cli/).
 
-2. If you do not already have an S3 bucket set up for hosting the assets, create one via the AWS Console.
+### Installing the AWS CLI
 
-3. Upload `index.html` and `index.js` from the `frontend/dist` directory to the root of your S3 bucket.\
-   \
-   When uploading, set the [Cache-Control](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control) headers for these files to `no-cache` to prevent caching issues:
+**Windows**
 
-   1. Expand the **Properties** secton.
-   2. Under **Metadata**, click **Add metadata**:
-      - For **Type**, select **System defined**.
-      - For **Key**, select **Cache-Control** from the dropdown.
-      - For **Value**, enter `no-cache`.
+Using `winget`:
+
+```powershell
+winget install -e --id Amazon.AWSCLI
+```
+
+### Configuring credentials
+
+The simplest option is to sign in with the same credentials you use for the AWS Console (requires AWS CLI v2.32 or newer). It will open a browser window to authorize the CLI.
+
+```bash
+aws login
+```
+
+Confirm that you are signed in as the expected account and user before uploading anything:
+
+```bash
+aws sts get-caller-identity
+```
+
+The output should show your account ID and your user or role ARN. If it returns an error, sign in again.
+
+### Configuring for high throughput
+
+The data folder contains a very large number of files. These settings make the CLI use the AWS Common Runtime (CRT) transfer client and increase parallelism:
+
+```bash
+aws configure set default.s3.preferred_transfer_client crt
+aws configure set default.s3.max_concurrent_requests 50
+aws configure set default.s3.multipart_threshold 64MB
+aws configure set default.s3.multipart_chunksize 16MB
+```
+
+These are saved to `~/.aws/config` (`%UserProfile%\.aws\config` on Windows) and only need to be set once per machine.
+
+### Uploading
+
+The commands below use the bucket `greenville-connects`. Replace it if you use a different bucket. If you do not already have an S3 bucket for hosting the assets, create one first:
+
+1. Upload `index.html` and `index.js` from the `frontend/dist` directory to the root of the bucket with the `Cache-Control` header set to `no-cache`:
+
+   ```bash
+   aws s3 cp frontend/dist/index.html s3://greenville-connects/index.html --cache-control no-cache
+   aws s3 cp frontend/dist/index.js s3://greenville-connects/index.js --cache-control no-cache
+   ```
 
    > [!CAUTION]
    > Failure to set the correct cache-control headers for these files may result in broken functionality for users that cannot be easily resolved without clearing their browser cache.
    > **Do not forget to set these headers.**
 
-4. Upload the folder from `frontend/dist/<uuid>` (the folder with a randomly generated letters and numbers) to your S3 bucket. This folder contains all the static assets for the frontend. Keep the same folder structure when uploading to S3; `index.html` and `index.js` will look for that specific folder.
+2. Upload the folder from `frontend/dist/<uuid>` (the folder with randomly generated letters and numbers). This folder contains all the static assets for the frontend. Keep the same folder structure when uploading to S3; `index.html` and `index.js` will look for that specific folder.
 
-5. If you bucket does not already have a `data` folder, create one.
+   ```bash
+   aws s3 sync frontend/dist/<uuid> s3://greenville-connects/<uuid>
+   ```
 
-6. Upload the contents of the `data-pipeline/data/__public` directory to the `data` folder in your S3 bucket. Do not include the `__public` folder itself; only upload its contents.
+3. Upload the contents of the `data-pipeline/data/__public` directory to the `data` folder in the bucket. Do not include the `__public` folder itself; only upload its contents.
+
+   ```bash
+   aws s3 sync data-pipeline/data/__public s3://greenville-connects/data
+   ```
 
 Note: This folder structure can be replicated on any static file hosting service, not just S3.
 
@@ -62,17 +106,29 @@ Note: This folder structure can be replicated on any static file hosting service
 
 To update data without overwriting existing data, use the following process when uploading data:
 
-1. Instead of uploading the the `data` folder in the S3 bucket, upload to `data2`.
-2. When the upload is complete, rename the existing `data` folder to `old_data`.
-   1. Click into the `data` folder.
-   2. Check the each folder and file inside the `data` folder.
-   3. Choose **Actions » Move**.
-   4. For the destination, choose `s3://greenville-connects/old_data/`.
-   5. Click **Move**. This may take between 30 and 45 minutes.
-6. When the move is complete, rename the `data2` folder to `data`.
-   1. Click into the `data2` folder.
-   2. Check the each folder and file inside the `data2` folder.
-   3. Choose **Actions » Move**.
-   4. For the destination, choose `s3://greenville-connects/data/`.
-   5. Click **Move**. This may take between 30 and 45 minutes.
-6. Confirm that the frontend is functional and the new data can be accessed.
+1. Instead of uploading to `data`, upload to `data2`:
+
+   ```bash
+   aws s3 sync data-pipeline/data/__public s3://greenville-connects/data2
+   ```
+
+2. When the upload is complete, move the existing `data` folder to `old_data`. S3 has no rename operation, so this copies and then deletes each object. It may take a while.
+
+   ```bash
+   aws s3 mv s3://greenville-connects/data/ s3://greenville-connects/old_data/ --recursive
+   ```
+
+3. When the move is complete, move `data2` to `data` (this may also take between 30 and 45 minutes):
+
+   ```bash
+   aws s3 mv s3://greenville-connects/data2/ s3://greenville-connects/data/ --recursive
+   ```
+
+4. Confirm that the frontend is functional and the new data can be accessed.
+5. Delete the `old_data` folder to free up space:
+
+   ```bash
+   aws s3 rm s3://greenville-connects/old_data/ --recursive
+   ```
+
+6. Delete any other files or folders that are no longer needed to free up space in the bucket.
