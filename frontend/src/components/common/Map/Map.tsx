@@ -1,14 +1,14 @@
 import type EsriMap from '@arcgis/core/Map.js';
-import type FeatureLayer from '@arcgis/core/layers/FeatureLayer.js';
-import type MapView from '@arcgis/core/views/MapView.js';
-import type { ResourceHandle } from '@arcgis/core/core/Handles.js';
-import type { SymbolUnion } from '@arcgis/core/unionTypes.js';
 import esriConfig from '@arcgis/core/config.js';
+import type { ResourceHandle } from '@arcgis/core/core/Handles.js';
 import * as reactiveUtils from '@arcgis/core/core/reactiveUtils.js';
+import type FeatureLayer from '@arcgis/core/layers/FeatureLayer.js';
 import GeoJSONLayer from '@arcgis/core/layers/GeoJSONLayer.js';
 import VectorTileLayer from '@arcgis/core/layers/VectorTileLayer.js';
 import WebTileLayer from '@arcgis/core/layers/WebTileLayer.js';
 import * as symbolUtils from '@arcgis/core/symbols/support/symbolUtils.js';
+import type { SymbolUnion } from '@arcgis/core/unionTypes.js';
+import type MapView from '@arcgis/core/views/MapView.js';
 import '@arcgis/map-components/components/arcgis-expand';
 import '@arcgis/map-components/components/arcgis-layer-list';
 import '@arcgis/map-components/components/arcgis-legend';
@@ -510,8 +510,16 @@ export function Map(props: MapProps) {
 
   const layersSheetElem = useRef<HTMLCalciteSheetElement>(null);
 
+  // the layer list is rendered outside of the map element, so it must be explicitly connected to the map
+  const layerListElem = useRef<HTMLArcgisLayerListElement>(null);
+  useEffect(() => {
+    if (layerListElem.current && mapElem.current) {
+      layerListElem.current.referenceElement = mapElem.current;
+    }
+  }, []);
+
   return (
-    <div style={{ height: '100%' }}>
+    <div style={{ height: '100%', position: 'relative', isolation: 'isolate' }}>
       {/* start centered on Greenville at a zoom level that shows most of the city */}
       <arcgis-map basemap="topo-vector" zoom={12} center="-82.4, 34.85" ref={mapElem}>
         <arcgis-popup
@@ -669,47 +677,6 @@ export function Map(props: MapProps) {
                   >
                     Manage map layers
                   </Button>
-                  <calcite-sheet
-                    ref={layersSheetElem}
-                    label="Map layers"
-                    displayMode="float"
-                    style={{ position: 'relative' }}
-                    focusTrapOptions={{ allowOutsideClick: true }}
-                  >
-                    <IconButton
-                      className="close-button"
-                      onClick={() => {
-                        if (layersSheetElem.current) {
-                          layersSheetElem.current.open = false;
-                        }
-                      }}
-                    >
-                      <svg
-                        width="24"
-                        height="24"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        xmlns="http://www.w3.org/2000/svg"
-                      >
-                        <path
-                          d="m4.397 4.554.073-.084a.75.75 0 0 1 .976-.073l.084.073L12 10.939l6.47-6.47a.75.75 0 1 1 1.06 1.061L13.061 12l6.47 6.47a.75.75 0 0 1 .072.976l-.073.084a.75.75 0 0 1-.976.073l-.084-.073L12 13.061l-6.47 6.47a.75.75 0 0 1-1.06-1.061L10.939 12l-6.47-6.47a.75.75 0 0 1-.072-.976l.073-.084-.073.084Z"
-                          fill="currentColor"
-                        />
-                      </svg>
-                    </IconButton>
-                    <SidebarContent className="map-layers-manager">
-                      <h1>Map layers</h1>
-                      <p>Enable, disable, and rearrange the layers on the map.</p>
-
-                      <arcgis-layer-list
-                        drag-enabled
-                        show-errors
-                        show-filter
-                        show-temporary-layer-indicators
-                        visibility-appearance="checkbox"
-                      />
-                    </SidebarContent>
-                  </calcite-sheet>
                 </div>
               </LayerListContainer>
             ) : (
@@ -720,6 +687,49 @@ export function Map(props: MapProps) {
           </div>
         </div>
       </arcgis-map>
+
+      <LayersSheet
+        ref={layersSheetElem}
+        label="Map layers"
+        displayMode="float"
+        topLayerDisabled
+        focusTrapOptions={{ allowOutsideClick: true }}
+      >
+        <IconButton
+          className="close-button"
+          onClick={() => {
+            if (layersSheetElem.current) {
+              layersSheetElem.current.open = false;
+            }
+          }}
+        >
+          <svg
+            width="24"
+            height="24"
+            fill="none"
+            viewBox="0 0 24 24"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="m4.397 4.554.073-.084a.75.75 0 0 1 .976-.073l.084.073L12 10.939l6.47-6.47a.75.75 0 1 1 1.06 1.061L13.061 12l6.47 6.47a.75.75 0 0 1 .072.976l-.073.084a.75.75 0 0 1-.976.073l-.084-.073L12 13.061l-6.47 6.47a.75.75 0 0 1-1.06-1.061L10.939 12l-6.47-6.47a.75.75 0 0 1-.072-.976l.073-.084-.073.084Z"
+              fill="currentColor"
+            />
+          </svg>
+        </IconButton>
+        <SidebarContent className="map-layers-manager">
+          <h1>Map layers</h1>
+          <p>Enable, disable, and rearrange the layers on the map.</p>
+
+          <arcgis-layer-list
+            ref={layerListElem}
+            drag-enabled
+            show-errors
+            show-filter
+            show-temporary-layer-indicators
+            visibility-appearance="checkbox"
+          />
+        </SidebarContent>
+      </LayersSheet>
     </div>
   );
 }
@@ -825,6 +835,10 @@ const LayerListContainer = styled.aside<{ mapHeight: number | null }>`
     padding: 1rem;
     border-top: 1px solid lightgray;
   }
+`;
+
+const LayersSheet = styled('calcite-sheet', { shouldForwardProp: () => true })`
+  contain: layout;
 
   .close-button {
     position: absolute;
