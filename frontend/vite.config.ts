@@ -36,6 +36,24 @@ export default defineConfig(({ mode }) => {
         ],
       }),
       {
+        name: 'log-upload-command',
+        apply: 'build',
+        closeBundle() {
+          const folder = `${buildDT}-${buildUUID}`;
+          console.log(
+            [
+              '',
+              'Build complete. To upload the frontend to the AWS bucket, run from the repo root:',
+              '',
+              `  aws s3 cp frontend/dist/index.html s3://greenville-connects/index.html --cache-control no-cache`,
+              `  aws s3 cp frontend/dist/index.js s3://greenville-connects/index.js --cache-control no-cache`,
+              `  aws s3 sync frontend/dist/${folder} s3://greenville-connects/${folder}`,
+              '',
+            ].join('\n')
+          );
+        },
+      },
+      {
         name: 'serve-public-in-preview',
         configurePreviewServer(server) {
           server.middlewares.use((req, res, next) => {
