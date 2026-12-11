@@ -840,6 +840,10 @@ const LayerListContainer = styled.aside<{ mapHeight: number | null }>`
 const LayersSheet = styled('calcite-sheet', { shouldForwardProp: () => true })`
   contain: layout;
 
+  aside {
+    background-color: var(--sidebar-background-color, white);
+  }
+
   .close-button {
     position: absolute;
     z-index: 501;
