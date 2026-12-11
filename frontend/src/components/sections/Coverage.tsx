@@ -35,14 +35,9 @@ export function Coverage() {
   const jobAccessSearch = (() => {
     const currentSearchParams = new URLSearchParams(search);
 
-    const selectedAreas = currentSearchParams.get('areas')?.split(',').filter(notEmpty) || [];
-    const selectedSeasons = currentSearchParams.get('seasons')?.split(',').filter(notEmpty) || [];
+    const selectedFutureAreas = selectedRouteIds.map((routeId) => `${routeId}::future`);
 
-    const selectedSeasonAreas = selectedAreas.flatMap((area) => {
-      return selectedSeasons.map((season) => `${area}::${season}`);
-    });
-
-    currentSearchParams.set('jobAreas', selectedSeasonAreas.join(','));
+    currentSearchParams.set('jobAreas', selectedFutureAreas.join(','));
     return currentSearchParams.toString() ? `?${currentSearchParams.toString()}` : '';
   })();
 
